@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: biostream-prod
+
+resources:
+  - namespace.yaml
+  - ../../base
+  - ../../base/monitoring
+
+# Production runs at least two replicas of every service. ingestion is also
+# governed by the HPA (this just sets the floor).
+patches:
+  - path: replicas-patch.yaml
+    target:
+      kind: Deployment
+      labelSelector: app.kubernetes.io/part-of=biostream
+
+# NOTE: in production, delete base/secret.yaml from the rendered output and
+# supply credentials via externalsecret.yaml (External Secrets Operator).

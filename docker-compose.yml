@@ -1,0 +1,117 @@
+name: biostream
+
+# Shared environment for the application services. Tracing is off by default;
+# set OTEL_EXPORTER_OTLP_ENDPOINT to enable it.
+x-app-env: &app-env
+  DATABASE_URL: postgres://biostream:biostream@postgres:5432/biostream?sslmode=disable
+  NATS_URL: nats://nats:4222
+  NATS_STREAM: BIOSTREAM
+  S3_ENDPOINT: minio:9000
+  S3_BUCKET: biostream
+  S3_ACCESS_KEY: minioadmin
+  S3_SECRET_KEY: minioadmin
+  S3_USE_SSL: "false"
+  S3_REGION: us-east-1
+  LOG_LEVEL: info
+  LOG_FORMAT: json
+
+x-app-build: &app-build
+  context: .
+  dockerfile: build/Dockerfile
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: biostream
+      POSTGRES_PASSWORD: biostream
+      POSTGRES_DB: biostream
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U biostream"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+
+  nats:
+    image: nats:2.10-alpine
+    command: ["-js", "-m", "8222"]
+    ports: ["4222:4222", "8222:8222"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8222/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports: ["9000:9000", "9001:9001"]
+    volumes: ["miniodata:/data"]
+
+  ingestion:
+    build:
+      <<: *app-build
+      args: { SERVICE: ingestion }
+    environment:
+      <<: *app-env
+    ports: ["8080:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+      minio: { condition: service_started }
+    restart: on-failure
+
+  validation:
+    build:
+      <<: *app-build
+      args: { SERVICE: validation }
+    environment:
+      <<: *app-env
+      READS_PER_SHARD: "1000"
+    ports: ["8081:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+      minio: { condition: service_started }
+    restart: on-failure
+
+  results:
+    build:
+      <<: *app-build
+      args: { SERVICE: results }
+    environment:
+      <<: *app-env
+    ports: ["8083:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+      minio: { condition: service_started }
+    restart: on-failure
+
+  dispatcher:
+    build:
+      <<: *app-build
+      args: { SERVICE: dispatcher }
+    environment:
+      <<: *app-env
+      RUNNER: local
+      LOCAL_CONCURRENCY: "8"
+      RESULTS_URL: http://results:8080
+      ALIGN_K: "14"
+      ALIGN_MIN_IDENTITY: "0.7"
+    ports: ["8082:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+      minio: { condition: service_started }
+      results: { condition: service_started }
+    restart: on-failure
+
+volumes:
+  pgdata:
+  miniodata:

@@ -1,0 +1,29 @@
+# Non-secret configuration, shared by all services (envFrom) and by the worker
+# Jobs the dispatcher creates. RUNNER=kubernetes here: the dispatcher schedules
+# Indexed Jobs rather than running shards in-process.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: biostream-config
+data:
+  NATS_URL: "nats://nats:4222"
+  NATS_STREAM: "BIOSTREAM"
+  S3_ENDPOINT: "minio:9000"
+  S3_BUCKET: "biostream"
+  S3_USE_SSL: "false"
+  S3_REGION: "us-east-1"
+  LOG_LEVEL: "info"
+  LOG_FORMAT: "json"
+  RUNNER: "kubernetes"
+  RESULTS_URL: "http://results:8080"
+  READS_PER_SHARD: "1000"
+  ALIGN_K: "14"
+  ALIGN_MIN_IDENTITY: "0.7"
+  WORKER_IMAGE: "biostream/worker:latest"
+  WORKER_PARALLELISM: "4"
+  WORKER_BACKOFF_LIMIT: "3"
+  WORKER_SERVICE_ACCOUNT: "biostream-worker"
+  WORKER_ENV_CONFIGMAP: "biostream-config"
+  WORKER_ENV_SECRET: "biostream-secrets"
+  # Enable tracing by pointing at an OTLP collector:
+  # OTEL_EXPORTER_OTLP_ENDPOINT: "otel-collector:4317"

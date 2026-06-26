@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Opt-in monitoring base (requires the Prometheus Operator CRDs). Referenced by
+# the prod overlay; dev clusters without the operator simply omit it.
+resources:
+  - servicemonitor.yaml

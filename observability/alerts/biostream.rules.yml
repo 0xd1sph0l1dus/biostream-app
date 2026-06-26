@@ -1,0 +1,50 @@
+groups:
+  - name: biostream
+    rules:
+      - alert: BioStreamServiceDown
+        expr: up{job="biostream"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "BioStream target {{ $labels.instance }} is down"
+          runbook_url: "https://runbooks.internal/biostream/service-down"
+
+      - alert: BioStreamHighHTTPErrorRate
+        expr: |
+          sum(rate(biostream_http_requests_total{status=~"5.."}[5m])) by (service)
+            / sum(rate(biostream_http_requests_total[5m])) by (service) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High 5xx rate on {{ $labels.service }}"
+          runbook_url: "https://runbooks.internal/biostream/http-errors"
+
+      - alert: BioStreamShardFailures
+        expr: increase(biostream_shards_processed_total{result="failed"}[10m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Shard failures detected in the last 10m"
+          runbook_url: "https://runbooks.internal/biostream/shard-failures"
+
+      - alert: BioStreamHighShardLatency
+        expr: |
+          histogram_quantile(0.95, sum(rate(biostream_shard_duration_seconds_bucket[5m])) by (le)) > 30
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 shard alignment latency above 30s"
+          runbook_url: "https://runbooks.internal/biostream/shard-latency"
+
+      - alert: BioStreamPipelineStalled
+        expr: |
+          sum(rate(biostream_events_consumed_total{result="nak"}[5m])) > 0.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Sustained event retries (nak) — pipeline may be stalled"
+          runbook_url: "https://runbooks.internal/biostream/pipeline-stalled"

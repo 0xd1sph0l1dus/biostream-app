@@ -1,0 +1,50 @@
+# Observability overlay. Use together with the base compose file:
+#   docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
+# Grafana: http://localhost:3000  (anonymous admin)  |  Prometheus: :9090
+name: biostream
+
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts:/etc/prometheus/alerts:ro
+    ports: ["9090:9090"]
+
+  tempo:
+    image: grafana/tempo:latest
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./observability/tempo/tempo.yaml:/etc/tempo.yaml:ro
+    ports: ["3200:3200", "4317:4317"]
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    depends_on: [prometheus, tempo]
+
+  # Enable trace export on the application services.
+  ingestion:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: "tempo:4317"
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+  validation:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: "tempo:4317"
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+  dispatcher:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: "tempo:4317"
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+  results:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: "tempo:4317"
+      OTEL_EXPORTER_OTLP_INSECURE: "true"

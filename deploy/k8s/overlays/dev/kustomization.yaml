@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: biostream
+
+# base = the application; dev-deps = in-cluster postgres/nats/minio so the whole
+# system runs on a single kind/k3d cluster.
+resources:
+  - namespace.yaml
+  - ../../base
+  - dev-deps.yaml

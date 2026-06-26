@@ -1,0 +1,9 @@
+.git
+bin/
+testdata/
+*.md
+deploy/
+observability/
+.github/
+*.out
+coverage.*

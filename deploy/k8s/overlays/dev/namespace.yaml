@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: biostream
+  labels:
+    # Baseline only in dev: the bundled postgres/nats/minio images are not
+    # restricted-compliant. The application pods themselves are.
+    pod-security.kubernetes.io/warn: baseline

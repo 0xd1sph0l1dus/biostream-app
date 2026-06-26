@@ -1,0 +1,18 @@
+# Prometheus Operator ServiceMonitor. Requires the monitoring.coreos.com CRDs,
+# so it is wired into the prod overlay only (kind/dev clusters usually lack it).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: biostream
+  labels:
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: biostream
+  namespaceSelector:
+    any: true
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
